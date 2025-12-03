@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JEE Percentile & Rank Predictor</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: rgba(255,255,255,0.95);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 500px;
+            width: 100%;
+        }
+        h1 {
+            text-align: center;
+            color: #1a1a2e;
+            margin-bottom: 10px;
+            font-size: 26px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        .input-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+        input {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        input:focus {
+            outline: none;
+            border-color: #4a90d9;
+        }
+        button {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #4a90d9 0%, #1a5fa8 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(74, 144, 217, 0.4);
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .results {
+            margin-top: 30px;
+            display: none;
+        }
+        .results.show { display: block; }
+        .result-card {
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        .result-card.percentile {
+            background: linear-gradient(135deg, #4a90d9 0%, #1a5fa8 100%);
+        }
+        .result-card.rank {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+        .result-label {
+            color: rgba(255,255,255,0.8);
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+        .result-value {
+            color: white;
+            font-size: 42px;
+            font-weight: 700;
+        }
+        .result-suffix {
+            color: rgba(255,255,255,0.9);
+            font-size: 18px;
+        }
+        .error {
+            background: #ff6b6b;
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            text-align: center;
+            display: none;
+        }
+        .error.show { display: block; }
+        .row {
+            display: flex;
+            gap: 15px;
+        }
+        .row .input-group { flex: 1; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 JEE Percentile & Rank Predictor</h1>
+        <p class="subtitle">Enter your marks to predict percentile and rank</p>
+        
+        <div class="input-group">
+            <label>Total Marks (out of 300)</label>
+            <input type="number" id="marks" placeholder="Enter total marks" min="0" max="300">
+        </div>
+        
+        <div class="row">
+            <div class="input-group">
+                <label>Physics</label>
+                <input type="number" id="physics" placeholder="0-100" min="0" max="100">
+            </div>
+            <div class="input-group">
+                <label>Chemistry</label>
+                <input type="number" id="chemistry" placeholder="0-100" min="0" max="100">
+            </div>
+            <div class="input-group">
+                <label>Maths</label>
+                <input type="number" id="maths" placeholder="0-100" min="0" max="100">
+            </div>
+        </div>
+        
+        <button onclick="predict()" id="btn">Predict Percentile & Rank</button>
+        
+        <div class="results" id="results">
+            <div class="result-card percentile">
+                <div class="result-label">Predicted Percentile</div>
+                <span class="result-value" id="percentile">0</span>
+                <span class="result-suffix">%ile</span>
+            </div>
+            <div class="result-card rank">
+                <div class="result-label">Expected All India Rank</div>
+                <span class="result-value" id="rank">0</span>
+            </div>
+        </div>
+        
+        <div class="error" id="error"></div>
+    </div>
+
+    <script>
+        // API URL - Update this after deploying to Cloudflare Workers
+        const API_URL = 'https://jee-predictor-api.jee-pred.workers.dev/predict';
+
+        async function predict() {
+            const btn = document.getElementById('btn');
+            const resultsDiv = document.getElementById('results');
+            const errorDiv = document.getElementById('error');
+            
+            const marks = parseFloat(document.getElementById('marks').value) || 0;
+            const physics = parseFloat(document.getElementById('physics').value) || 0;
+            const chemistry = parseFloat(document.getElementById('chemistry').value) || 0;
+            const maths = parseFloat(document.getElementById('maths').value) || 0;
+            
+            if (marks <= 0 || marks > 300) {
+                errorDiv.textContent = 'Please enter valid marks (1-300)';
+                errorDiv.classList.add('show');
+                resultsDiv.classList.remove('show');
+                return;
+            }
+            
+            btn.disabled = true;
+            btn.textContent = 'Predicting...';
+            errorDiv.classList.remove('show');
+            
+            try {
+                const res = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ marks, physics, chemistry, maths })
+                });
+                
+                if (!res.ok) throw new Error('API request failed');
+                
+                const data = await res.json();
+                
+                document.getElementById('percentile').textContent = data.percentile.toFixed(2);
+                document.getElementById('rank').textContent = data.rank.toLocaleString();
+                resultsDiv.classList.add('show');
+            } catch (err) {
+                errorDiv.textContent = 'Error: Could not connect to API. Please deploy the API first.';
+                errorDiv.classList.add('show');
+                resultsDiv.classList.remove('show');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Predict Percentile & Rank';
+            }
+        }
+        
+        // Auto-calculate total from subjects
+        ['physics', 'chemistry', 'maths'].forEach(id => {
+            document.getElementById(id).addEventListener('input', () => {
+                const p = parseFloat(document.getElementById('physics').value) || 0;
+                const c = parseFloat(document.getElementById('chemistry').value) || 0;
+                const m = parseFloat(document.getElementById('maths').value) || 0;
+                if (p || c || m) {
+                    document.getElementById('marks').value = p + c + m;
+                }
+            });
+        });
+        
+        // Enter key to submit
+        document.querySelectorAll('input').forEach(input => {
+            input.addEventListener('keypress', e => {
+                if (e.key === 'Enter') predict();
+            });
+        });
+    </script>
+</body>
+</html>
